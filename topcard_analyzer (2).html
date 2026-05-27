@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TopCard Payments — Statement Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* ── Reset & Variables ───────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07080f;
+  --surface:#0f1118;
+  --surface2:#161b27;
+  --border:rgba(255,255,255,0.07);
+  --border2:rgba(255,255,255,0.12);
+  --text:#e8eaf2;
+  --muted:#6b7299;
+  --blue:#4a7fff;
+  --blue-dim:rgba(74,127,255,0.12);
+  --green:#00c896;
+  --green-dim:rgba(0,200,150,0.12);
+  --purple:#9b6dff;
+  --purple-dim:rgba(155,109,255,0.12);
+  --red:#ff5c6a;
+  --red-dim:rgba(255,92,106,0.10);
+  --gold:#f5a623;
+  --font:'DM Sans',sans-serif;
+  --display:'Syne',sans-serif;
+  --radius:10px;
+  --radius-lg:14px;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.5;min-height:100vh}
+
+/* ── API Key Banner ──────────────────────────────────── */
+#api-banner{
+  background:linear-gradient(90deg,rgba(74,127,255,0.15),rgba(155,109,255,0.15));
+  border-bottom:1px solid var(--border2);
+  padding:10px 24px;
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+}
+#api-banner label{font-size:12px;color:var(--muted);white-space:nowrap}
+#api-key-input{
+  flex:1;min-width:260px;max-width:420px;
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:8px;padding:7px 12px;
+  color:var(--text);font-family:var(--font);font-size:13px;
+}
+#api-key-input:focus{outline:none;border-color:var(--blue)}
+#api-key-save{
+  background:var(--blue);color:#fff;border:none;
+  border-radius:8px;padding:7px 16px;
+  font-size:13px;font-weight:500;cursor:pointer;font-family:var(--font);
+}
+.api-hint{font-size:11px;color:var(--muted)}
+.api-hint a{color:var(--blue);text-decoration:none}
+
+/* ── Header ──────────────────────────────────────────── */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 28px;
+  background:rgba(15,17,24,0.95);
+  border-bottom:1px solid var(--border);
+  backdrop-filter:blur(12px);
+  position:sticky;top:0;z-index:100;
+}
+.logo-wrap{display:flex;align-items:center;gap:14px}
+.logo-wrap img{height:38px;object-fit:contain}
+.logo-divider{width:1px;height:24px;background:var(--border2)}
+.header-tag{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.header-right{display:flex;align-items:center;gap:10px}
+.key-status{font-size:11px;padding:4px 10px;border-radius:20px;border:1px solid var(--border)}
+.key-status.set{border-color:rgba(0,200,150,0.4);color:var(--green);background:var(--green-dim)}
+.key-status.unset{border-color:rgba(255,92,106,0.4);color:var(--red);background:var(--red-dim)}
+
+/* ── Layout ──────────────────────────────────────────── */
+main{max-width:1100px;margin:0 auto;padding:32px 24px}
+
+/* ── Upload Screen ───────────────────────────────────── */
+.upload-screen{display:flex;flex-direction:column;align-items:center;gap:24px;max-width:640px;margin:0 auto;padding:40px 0}
+.upload-hero{text-align:center}
+.upload-hero h1{font-family:var(--display);font-size:42px;line-height:1.05;letter-spacing:-.01em}
+.upload-hero h1 span{
+  background:linear-gradient(135deg,var(--blue),var(--purple));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent
+}
+.upload-hero p{color:var(--muted);margin-top:10px;font-size:15px}
+
+.file-tabs{display:flex;width:100%;border-radius:var(--radius) var(--radius) 0 0;overflow:hidden;border:1px solid var(--border2);border-bottom:none}
+.file-tab{flex:1;padding:10px;text-align:center;font-size:13px;font-weight:500;cursor:pointer;background:var(--surface2);color:var(--muted);border:none;font-family:var(--font);transition:all .15s}
+.file-tab:first-child{border-right:1px solid var(--border)}
+.file-tab.on{background:var(--surface);color:var(--text)}
+
+.drop-zone{
+  width:100%;
+  border:1.5px dashed var(--border2);
+  border-radius:0 0 var(--radius-lg) var(--radius-lg);
+  padding:36px 24px;text-align:center;cursor:pointer;
+  background:var(--surface);
+  transition:all .2s;
+}
+.drop-zone:hover,.drop-zone.over{border-color:var(--blue);background:var(--blue-dim)}
+.drop-icon{font-size:32px;margin-bottom:10px}
+.drop-zone h3{font-size:15px;font-weight:600}
+.drop-zone p{font-size:13px;color:var(--muted);margin-top:4px}
+
+.file-chosen{
+  width:100%;display:flex;align-items:center;gap:12px;
+  padding:12px 16px;
+  background:var(--green-dim);border:1px solid rgba(0,200,150,0.25);
+  border-radius:var(--radius);font-size:13px;
+}
+.file-chosen .fname{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-chosen .fsize{color:var(--muted);font-size:11px}
+.file-chosen .fclear{background:transparent;border:1px solid var(--border2);color:var(--muted);padding:3px 8px;border-radius:6px;cursor:pointer;font-size:11px;font-family:var(--font)}
+
+.or-div{display:flex;align-items:center;gap:10px;width:100%;color:var(--muted);font-size:12px}
+.or-div::before,.or-div::after{content:"";flex:1;height:1px;background:var(--border)}
+
+.paste-area{
+  width:100%;min-height:120px;
+  padding:12px 14px;
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:var(--radius);
+  color:var(--text);font-family:var(--font);font-size:13px;resize:vertical;
+}
+.paste-area:focus{outline:none;border-color:var(--blue)}
+
+.btn-analyze{
+  width:100%;padding:12px;
+  background:linear-gradient(135deg,var(--blue),var(--purple));
+  color:#fff;border:none;border-radius:var(--radius);
+  font-size:15px;font-weight:600;cursor:pointer;font-family:var(--font);
+  transition:opacity .2s;
+}
+.btn-analyze:hover{opacity:.88}
+.btn-analyze:disabled{opacity:.4;cursor:not-allowed}
+
+.btn-demo{
+  width:100%;padding:9px;
+  background:transparent;border:1px solid var(--border2);
+  border-radius:var(--radius);
+  font-size:13px;color:var(--muted);cursor:pointer;font-family:var(--font);
+  transition:all .15s;
+}
+.btn-demo:hover{border-color:var(--border2);color:var(--text);background:var(--surface2)}
+
+.err-box{
+  width:100%;padding:12px 14px;
+  background:var(--red-dim);border:1px solid rgba(255,92,106,0.3);
+  border-radius:var(--radius);font-size:13px;color:var(--red);line-height:1.6;
+}
+
+/* ── Parsing Screen ──────────────────────────────────── */
+.parsing-screen{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:50vh;gap:16px;text-align:center;
+}
+.spinner{width:44px;height:44px;border:2.5px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.parsing-screen h2{font-size:22px;font-weight:600}
+.parsing-screen p{color:var(--muted)}
+
+/* ── Results ─────────────────────────────────────────── */
+.merchant-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);margin-bottom:16px;
+  flex-wrap:wrap;gap:10px;
+}
+.merchant-name{font-size:17px;font-weight:600}
+.merchant-meta{font-size:12px;color:var(--muted);margin-top:2px}
+.btn-back{background:transparent;border:1px solid var(--border2);color:var(--muted);padding:7px 14px;border-radius:8px;cursor:pointer;font-size:12px;font-family:var(--font);transition:all .15s}
+.btn-back:hover{color:var(--text);border-color:var(--border2)}
+
+/* Rate sliders */
+.rate-bar{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;
+  padding:14px 18px;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius-lg);margin-bottom:16px;
+}
+.rate-ctrl label{font-size:11px;color:var(--muted);display:block;margin-bottom:3px}
+.rate-ctrl .rv{font-size:14px;font-weight:600;color:var(--text)}
+input[type=range]{
+  width:100%;margin-top:5px;
+  -webkit-appearance:none;height:3px;
+  background:var(--border2);border-radius:2px;outline:none;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:14px;height:14px;
+  background:var(--blue);border-radius:50%;cursor:pointer;
+}
+
+/* Tabs */
+.tab-bar{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:16px}
+.tab-btn{
+  padding:7px 15px;
+  border:1px solid var(--border);border-radius:8px;
+  font-size:13px;font-weight:500;cursor:pointer;
+  background:var(--surface);color:var(--muted);font-family:var(--font);
+  transition:all .15s;
+}
+.tab-btn:hover{background:var(--surface2);color:var(--text)}
+.tab-btn.on{background:var(--surface2);color:var(--text);border-color:var(--border2)}
+
+/* Metric grid */
+.metric-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.metric{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:13px}
+.metric.danger{background:var(--red-dim);border-color:rgba(255,92,106,0.25)}
+.metric.success{background:var(--green-dim);border-color:rgba(0,200,150,0.25)}
+.metric.info{background:var(--blue-dim);border-color:rgba(74,127,255,0.25)}
+.metric-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px}
+.metric.danger .metric-label{color:var(--red);opacity:.8}
+.metric.success .metric-label{color:var(--green);opacity:.8}
+.metric-value{font-size:20px;font-weight:600}
+.metric.danger .metric-value{color:var(--red)}
+.metric.success .metric-value{color:var(--green)}
+.metric-sub{font-size:10px;color:var(--muted);margin-top:2px}
+
+/* Summary cards */
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}
+.sum-card{background:var(--surface);border:1px solid var(--border);border-top:2px solid;border-radius:var(--radius-lg);padding:16px}
+.sum-card.blue{border-top-color:var(--blue)}
+.sum-card.green{border-top-color:var(--green)}
+.sum-card.purple{border-top-color:var(--purple)}
+.sum-card h4{font-size:13px;font-weight:600;margin-bottom:12px}
+.sum-row{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid var(--border)}
+.sum-row:last-child{border-bottom:none}
+.sum-row .sl{color:var(--muted)}
+.sum-row.big{font-size:13px;font-weight:600}
+.sum-row.blue .sv{color:var(--blue)}
+.sum-row.green .sv{color:var(--green)}
+.sum-row.purple .sv{color:var(--purple)}
+
+/* Section block */
+.sblock{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;margin-bottom:12px}
+.sblock h3{font-size:14px;font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.drow{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid var(--border)}
+.drow:last-child{border-bottom:none}
+.drow .dl{color:var(--muted)}
+.drow.big{font-size:14px;font-weight:600}
+.drow.green .dv{color:var(--green)}
+.drow.red .dv{color:var(--red)}
+.note-box{background:var(--surface2);border-left:2px solid var(--border2);padding:10px 14px;border-radius:0 8px 8px 0;font-size:12px;color:var(--muted);margin-top:10px;line-height:1.7}
+
+/* Program hero */
+.prog-hero{border-radius:var(--radius-lg);padding:20px;margin-bottom:16px}
+.prog-hero.blue{background:var(--blue-dim);border:1px solid rgba(74,127,255,0.2)}
+.prog-hero.green{background:var(--green-dim);border:1px solid rgba(0,200,150,0.2)}
+.prog-hero.purple{background:var(--purple-dim);border:1px solid rgba(155,109,255,0.2)}
+.prog-hero .ph-label{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.prog-hero .ph-value{font-size:24px;font-weight:700;margin-top:3px}
+.prog-hero .ph-sub{font-size:12px;color:var(--muted);margin-top:5px}
+
+/* Cards table */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead tr{background:var(--surface2)}
+th{padding:9px 11px;color:var(--muted);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;text-align:left;border-bottom:1px solid var(--border)}
+td{padding:9px 11px;border-bottom:1px solid var(--border);color:var(--text)}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(255,255,255,.02)}
+.badge{font-size:10px;padding:2px 7px;border-radius:10px;font-weight:600}
+.badge.credit{background:var(--blue-dim);color:var(--blue)}
+.badge.debit{background:var(--green-dim);color:var(--green)}
+.badge.prepaid{background:rgba(245,166,35,.15);color:var(--gold)}
+
+/* Proposal */
+.prog-toggles{display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px;background:var(--surface2);border-radius:var(--radius-lg);margin-bottom:14px;align-items:center}
+.pt-label{font-size:11px;color:var(--muted);margin-right:4px}
+.ptog{
+  display:flex;align-items:center;gap:7px;
+  padding:7px 14px;border-radius:8px;
+  border:1px solid var(--border2);cursor:pointer;
+  font-size:12px;font-weight:500;font-family:var(--font);
+  background:var(--surface);color:var(--muted);
+  transition:all .15s;
+}
+.ptog.on.ic{border-color:var(--blue);background:var(--blue-dim);color:var(--blue)}
+.ptog.on.sur{border-color:var(--green);background:var(--green-dim);color:var(--green)}
+.ptog.on.dual{border-color:var(--purple);background:var(--purple-dim);color:var(--purple)}
+.pdot{width:7px;height:7px;border-radius:50%;background:var(--border2)}
+.ptog.on.ic .pdot{background:var(--blue)}
+.ptog.on.sur .pdot{background:var(--green)}
+.ptog.on.dual .pdot{background:var(--purple)}
+
+.prop-block{border-radius:var(--radius-lg);padding:16px;margin-bottom:10px}
+.prop-block.ic{background:rgba(74,127,255,.06);border:1px solid rgba(74,127,255,.2)}
+.prop-block.sur{background:rgba(0,200,150,.06);border:1px solid rgba(0,200,150,.2)}
+.prop-block.dual{background:rgba(155,109,255,.06);border:1px solid rgba(155,109,255,.2)}
+.prop-block h3{font-size:14px;font-weight:600;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.06)}
+.prop-block.ic h3{color:var(--blue)}
+.prop-block.sur h3{color:var(--green)}
+.prop-block.dual h3{color:var(--purple)}
+.prop-block .drow .dl{color:var(--muted)}
+
+.no-sel{text-align:center;padding:40px;color:var(--muted);border:1px dashed var(--border);border-radius:var(--radius-lg)}
+
+/* Print */
+@media print{
+  #api-banner,header,.rate-bar,.tab-bar,.btn-back,.btn-analyze,#back-btn{display:none!important}
+  body{background:#fff;color:#111}
+  .sblock,.prop-block,.metric,.sum-card{border-color:#ddd;background:#fff}
+  .prop-block.ic{background:#f0f5ff}
+  .prop-block.sur{background:#f0fdf7}
+  .prop-block.dual{background:#f5f0ff}
+}
+
+/* Responsive */
+@media(max-width:640px){
+  main{padding:16px}
+  .upload-hero h1{font-size:30px}
+  header{padding:10px 16px}
+  #api-banner{padding:8px 16px}
+}
+</style>
+</head>
+<body>
+
+<!-- API Key Banner -->
+<div id="api-banner">
+  <label for="api-key-input">🔑 Anthropic API Key:</label>
+  <input type="password" id="api-key-input" placeholder="sk-ant-api03-…" autocomplete="off">
+  <button id="api-key-save" onclick="saveKey()">Save</button>
+  <span class="api-hint">Free at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a> — key stays in your browser only</span>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="logo-wrap">
+    <img src="Color_Logo_File.png" alt="TopCard Payments" onerror="this.style.display='none';document.getElementById('logo-text').style.display='block'">
+    <span id="logo-text" style="display:none;font-family:'Syne',sans-serif;font-size:18px;font-weight:700">TopCard Payments</span>
+    <div class="logo-divider"></div>
+    <span class="header-tag">Statement Analyzer</span>
+  </div>
+  <div class="header-right">
+    <span class="key-status" id="key-status">No API key</span>
+  </div>
+</header>
+
+<main id="main"></main>
+
+<script>
+// ── State ──────────────────────────────────────────────
+var S={
+  phase:'upload', stmt:null, tab:'overview', error:'',
+  uploadMode:'pdf',
+  icMarkup:.25, surCredit:3.0, surDebit:2.0, dualRate:3.5,
+  pp:{ic:true,sur:true,dual:true}
+};
+
+// ── API Key ────────────────────────────────────────────
+function getKey(){return localStorage.getItem('tc_api_key')||'';}
+function saveKey(){
+  var v=document.getElementById('api-key-input').value.trim();
+  if(v){localStorage.setItem('tc_api_key',v);updateKeyStatus();alert('API key saved!');}
+}
+function updateKeyStatus(){
+  var k=getKey(),el=document.getElementById('key-status');
+  if(k){el.textContent='API key set ✓';el.className='key-status set';}
+  else{el.textContent='No API key';el.className='key-status unset';}
+  var inp=document.getElementById('api-key-input');
+  if(inp&&k)inp.value=k;
+}
+
+// ── Format helpers ─────────────────────────────────────
+function c$(n){return '$'+(+n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function pct(n){return (+n||0).toFixed(3)+'%';}
+function num(n){return Math.round(+n||0).toLocaleString('en-US');}
+function fmtB(b){if(b<1024)return b+'B';if(b<1048576)return (b/1024).toFixed(1)+'KB';return (b/1048576).toFixed(1)+'MB';}
+
+// ── Savings Engine ─────────────────────────────────────
+function sv(){
+  var s=S.stmt,vol=+s.totalVolume||0,fees=+s.totalFees||0;
+  var ic_cost=+s.interchangeCost||(fees*.70);
+  var fixed=(+s.monthlyFee||0)+(+s.pciFee||0)+(+s.statementFee||0)+(+s.otherFees||0);
+  var cv=0,dv=0;
+  (s.cardTypes||[]).forEach(function(c){if(c.type==='debit'||c.type==='prepaid')dv+=(+c.volume||0);else cv+=(+c.volume||0);});
+  if(cv+dv===0){cv=vol*.72;dv=vol*.28;}
+  var icMo=ic_cost+vol*(S.icMarkup/100)+fixed*.5;
+  var surMo=dv*(S.surDebit/100)+fixed*.5;
+  var dualMo=fixed*.5;
+  return{
+    vol:vol,fees:fees,ic_cost:ic_cost,fixed:fixed,cv:cv,dv:dv,
+    effRate:vol>0?(fees/vol)*100:0,
+    ic:{mo:icMo,save:fees-icMo,saveAnn:(fees-icMo)*12,rate:vol>0?(icMo/vol)*100:0},
+    sur:{mo:surMo,cust:cv*(S.surCredit/100),save:fees-surMo,saveAnn:(fees-surMo)*12},
+    dual:{mo:dualMo,cust:vol*(S.dualRate/100),save:fees-dualMo,saveAnn:(fees-dualMo)*12}
+  };
+}
+
+// ── Render ─────────────────────────────────────────────
+function render(){
+  var m=document.getElementById('main');
+  if(S.phase==='upload')  m.innerHTML=renderUpload();
+  if(S.phase==='parsing') m.innerHTML=renderParsing();
+  if(S.phase==='results') m.innerHTML=renderResults();
+  bind();
+}
+
+function renderUpload(){
+  var isPdf=S.uploadMode==='pdf';
+  return '<div class="upload-screen">'+
+    '<div class="upload-hero">'+
+      '<h1>Merchant Savings<br><span>Analysis Tool</span></h1>'+
+      '<p>Upload a statement and instantly generate a proposal across three pricing models.</p>'+
+    '</div>'+
+    '<div class="file-tabs" style="width:100%">'+
+      '<button class="file-tab'+(isPdf?' on':'')+'" id="utab-pdf">📄 PDF Upload</button>'+
+      '<button class="file-tab'+(!isPdf?' on':'')+'" id="utab-txt">📋 Paste Text</button>'+
+    '</div>'+
+    (isPdf?
+      '<div class="drop-zone" id="dz">'+
+        '<div class="drop-icon">📄</div>'+
+        '<h3>Drop PDF here or click to browse</h3>'+
+        '<p>Supports any processor PDF — First Data, TSYS, Heartland, Square, Stripe, Worldpay</p>'+
+        '<input type="file" id="fi" accept=".pdf,application/pdf,.txt,.csv" style="display:none">'+
+      '</div>'
+    :
+      '<textarea class="paste-area" id="pt" placeholder="Paste your merchant statement text here…" style="width:100%"></textarea>'
+    )+
+    (S.chosenFile?
+      '<div class="file-chosen">'+
+        '<span style="font-size:20px">📄</span>'+
+        '<span class="fname">'+S.chosenFile.name+'</span>'+
+        '<span class="fsize">'+fmtB(S.chosenFile.size)+'</span>'+
+        '<button class="fclear" id="fclear-btn">✕</button>'+
+      '</div>'+
+      '<button class="btn-analyze" id="go-btn">Analyze Statement →</button>'
+    :
+      (!isPdf?'<button class="btn-analyze" id="go-btn" style="display:none">Analyze Statement →</button>':'')
+    )+
+    '<button class="btn-demo" id="demo-btn">Load demo statement (no file needed)</button>'+
+    (S.error?'<div class="err-box">'+S.error+'</div>':'')+
+  '</div>';
+}
+
+function renderParsing(){
+  return '<div class="parsing-screen">'+
+    '<div class="spinner"></div>'+
+    '<h2>Analyzing Statement…</h2>'+
+    '<p>Extracting interchange costs, card types, and fees</p>'+
+  '</div>';
+}
+
+function renderResults(){
+  var s=S.stmt,savings=sv();
+  var TABS=['overview','ic+','surcharge','dual','cards','proposal'];
+  var NAMES={overview:'Overview','ic+':'IC Plus',surcharge:'Surcharge',dual:'Dual Pricing',cards:'Card Types',proposal:'📄 Proposal'};
+  var h='';
+
+  // Merchant bar
+  h+='<div class="merchant-bar">'+
+    '<div><div class="merchant-name">'+(s.merchantName||'Merchant')+'</div>'+
+    '<div class="merchant-meta">'+(s.processorName||'')+(s.statementMonth?' · '+s.statementMonth:'')+'</div></div>'+
+    '<button class="btn-back" id="back-btn">← New Analysis</button>'+
+  '</div>';
+
+  // Rate sliders
+  h+='<div class="rate-bar">'+
+    sliderHTML('IC+ markup','icMarkup',S.icMarkup,.10,1.00,.05)+
+    sliderHTML('Surcharge (credit)','surCredit',S.surCredit,1,4,.1)+
+    sliderHTML('Debit flat rate','surDebit',S.surDebit,.5,3,.1)+
+    sliderHTML('Dual price rate','dualRate',S.dualRate,2,4,.1)+
+  '</div>';
+
+  // Tabs
+  h+='<div class="tab-bar">'+TABS.map(function(t){
+    return '<button class="tab-btn'+(S.tab===t?' on':'')+'" data-t="'+t+'">'+NAMES[t]+'</button>';
+  }).join('')+'</div>';
+
+  // Content
+  if(S.tab==='overview')  h+=tabOverview(s,savings);
+  if(S.tab==='ic+')       h+=tabIC(s,savings);
+  if(S.tab==='surcharge') h+=tabSur(s,savings);
+  if(S.tab==='dual')      h+=tabDual(s,savings);
+  if(S.tab==='cards')     h+=tabCards(s);
+  if(S.tab==='proposal')  h+=tabProposal(s,savings);
+  return h;
+}
+
+function sliderHTML(label,key,val,mn,mx,step){
+  var decimals=step<.1?3:1;
+  return '<div class="rate-ctrl">'+
+    '<label>'+label+': <span id="v-'+key+'" class="rv">'+val.toFixed(decimals)+'%</span></label>'+
+    '<input type="range" min="'+mn+'" max="'+mx+'" step="'+step+'" value="'+val+'" id="sl-'+key+'">'+
+  '</div>';
+}
+
+function MC(label,val,sub,cls){
+  return '<div class="metric '+(cls||'')+'">'+
+    '<div class="metric-label">'+label+'</div>'+
+    '<div class="metric-value">'+val+'</div>'+
+    (sub?'<div class="metric-sub">'+sub+'</div>':'')+
+  '</div>';
+}
+function DR(label,val,cls){
+  return '<div class="drow '+(cls||'')+'"><span class="dl">'+label+'</span><span class="dv">'+val+'</span></div>';
+}
+
+function tabOverview(s,sv){
+  return '<div class="metric-grid">'+
+    MC('Monthly Volume',c$(sv.vol),'','')+ MC('Annual Volume',c$(sv.vol*12),'','')+
+    MC('Monthly Fees',c$(sv.fees),'','danger')+ MC('Annual Fees',c$(sv.fees*12),'','danger')+
+    MC('Effective Rate',pct(sv.effRate),'','')+ MC('Interchange Cost',c$(sv.ic_cost),'before markup','')+
+    MC('Pricing Model',(s.pricingModel||'unknown').replace(/_/g,' ').toUpperCase(),'','')+ MC('Transactions',num(s.totalTransactions),'','')+
+  '</div>'+
+  '<div class="summary-grid">'+
+    '<div class="sum-card blue"><h4>⚡ IC Plus — '+pct(S.icMarkup)+'</h4>'+
+      '<div class="sum-row"><span class="sl">New monthly</span><span class="sv">'+c$(sv.ic.mo)+'</span></div>'+
+      '<div class="sum-row big blue"><span class="sl">Monthly savings</span><span class="sv">'+c$(sv.ic.save)+'</span></div>'+
+      '<div class="sum-row big blue"><span class="sl">Annual savings</span><span class="sv">'+c$(sv.ic.saveAnn)+'</span></div>'+
+    '</div>'+
+    '<div class="sum-card green"><h4>💳 Surcharge — '+pct(S.surCredit)+'</h4>'+
+      '<div class="sum-row"><span class="sl">Merchant monthly</span><span class="sv">'+c$(sv.sur.mo)+'</span></div>'+
+      '<div class="sum-row"><span class="sl">Passed to customers</span><span class="sv">'+c$(sv.sur.cust)+'</span></div>'+
+      '<div class="sum-row big green"><span class="sl">Monthly savings</span><span class="sv">'+c$(sv.sur.save)+'</span></div>'+
+      '<div class="sum-row big green"><span class="sl">Annual savings</span><span class="sv">'+c$(sv.sur.saveAnn)+'</span></div>'+
+    '</div>'+
+    '<div class="sum-card purple"><h4>🏷️ Dual Pricing — '+pct(S.dualRate)+'</h4>'+
+      '<div class="sum-row"><span class="sl">Merchant monthly</span><span class="sv">'+c$(sv.dual.mo)+'</span></div>'+
+      '<div class="sum-row"><span class="sl">Passed to customers</span><span class="sv">'+c$(sv.dual.cust)+'</span></div>'+
+      '<div class="sum-row big purple"><span class="sl">Monthly savings</span><span class="sv">'+c$(sv.dual.save)+'</span></div>'+
+      '<div class="sum-row big purple"><span class="sl">Annual savings</span><span class="sv">'+c$(sv.dual.saveAnn)+'</span></div>'+
+    '</div>'+
+  '</div>';
+}
+
+function tabIC(s,sv){
+  return '<div class="prog-hero blue"><div class="ph-label">Interchange Plus Pricing</div>'+
+    '<div class="ph-value">'+pct(S.icMarkup)+' markup over interchange</div>'+
+    '<div class="ph-sub">Full transparency — pay actual network rates + flat markup</div></div>'+
+  '<div class="metric-grid">'+
+    MC('Current Monthly',c$(sv.fees),'','danger')+MC('Proposed Monthly',c$(sv.ic.mo),'','')+
+    MC('Monthly Savings',c$(sv.ic.save),'','success')+MC('Annual Savings',c$(sv.ic.saveAnn),'','success')+
+    MC('IC Cost (Est.)',c$(sv.ic_cost),'passthrough','')+MC('Markup Cost',c$(sv.vol*S.icMarkup/100),'','')+
+    MC('Current Eff. Rate',pct(sv.effRate),'','danger')+MC('New Eff. Rate',pct(sv.ic.rate),'','')+
+  '</div>'+
+  '<div class="note-box">With IC+ pricing, interchange passes at actual Visa/MC/Amex network cost. TopCard adds only '+pct(S.icMarkup)+' on top. The more debit cards your customers use, the lower your effective rate.</div>';
+}
+
+function tabSur(s,sv){
+  return '<div class="prog-hero green"><div class="ph-label">Surcharge Program</div>'+
+    '<div class="ph-value">'+pct(S.surCredit)+' on credit · '+pct(S.surDebit)+' flat on debit</div>'+
+    '<div class="ph-sub">Credit card fees passed to cardholder — fully card-brand compliant</div></div>'+
+  '<div class="metric-grid">'+
+    MC('Credit Volume',c$(sv.cv),'','')+MC('Debit Volume',c$(sv.dv),'','')+
+    MC('Surcharge Collected',c$(sv.sur.cust),'paid by customers','')+MC('Merchant Debit Cost',c$(sv.sur.mo),'','')+
+    MC('Current Merchant Cost',c$(sv.fees),'','danger')+MC('New Merchant Cost',c$(sv.sur.mo),'','success')+
+    MC('Monthly Savings',c$(sv.sur.save),'','success')+MC('Annual Savings',c$(sv.sur.saveAnn),'','success')+
+  '</div>'+
+  '<div class="note-box">A '+pct(S.surCredit)+' surcharge is disclosed and added to credit card transactions at checkout. Debit processes at flat '+pct(S.surDebit)+' paid by merchant. Compliant with Visa, Mastercard, and applicable state laws.</div>';
+}
+
+function tabDual(s,sv){
+  return '<div class="prog-hero purple"><div class="ph-label">Dual Pricing Program</div>'+
+    '<div class="ph-value">'+pct(S.dualRate)+' card price vs. cash price</div>'+
+    '<div class="ph-sub">Two prices at point of sale — customers choosing card pay the higher price</div></div>'+
+  '<div class="metric-grid">'+
+    MC('Total Volume',c$(sv.vol),'','')+MC('Card Price Uplift',c$(sv.dual.cust),'shown to cardholder','')+
+    MC('Current Merchant Cost',c$(sv.fees),'','danger')+MC('New Merchant Cost',c$(sv.dual.mo),'','success')+
+    MC('Monthly Savings',c$(sv.dual.save),'','success')+MC('Annual Savings',c$(sv.dual.saveAnn),'','success')+
+  '</div>'+
+  '<div class="note-box">Two prices displayed at POS — a cash/check price and a card price '+pct(S.dualRate)+' higher. Card-paying customers see and pay the higher price, eliminating virtually all processing costs for the merchant.</div>';
+}
+
+function tabCards(s){
+  var cards=s.cardTypes||[];
+  if(!cards.length)return '<div style="text-align:center;padding:48px;color:var(--muted);font-size:14px">No card type detail extracted from this statement.</div>';
+  return '<div class="tbl-wrap"><table>'+
+    '<thead><tr><th>Card Type</th><th>Network</th><th>Type</th><th>Volume</th><th>Trans.</th><th>IC Rate</th><th>IC Fees</th><th>Markup</th><th>Total Fees</th><th>Eff. Rate</th></tr></thead>'+
+    '<tbody>'+cards.map(function(c){
+      return '<tr><td>'+c.name+'</td><td>'+(c.network||'—')+'</td>'+
+        '<td><span class="badge '+(c.type||'credit')+'">'+(c.type||'—')+'</span></td>'+
+        '<td>'+c$(c.volume)+'</td><td>'+num(c.transactions)+'</td>'+
+        '<td>'+pct(c.interchangeRate)+'</td><td>'+c$(c.interchangeFees)+'</td>'+
+        '<td>'+pct(c.processorMarkup)+'</td><td>'+c$(c.totalFees)+'</td>'+
+        '<td>'+pct(c.effectiveRate)+'</td></tr>';
+    }).join('')+'</tbody></table></div>';
+}
+
+function tabProposal(s,sv){
+  var pp=S.pp,n=0,sel=[];
+  if(pp.ic)sel.push('ic');if(pp.sur)sel.push('sur');if(pp.dual)sel.push('dual');
+  var d=new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+
+  var h='<div class="sblock" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">'+
+    '<div>'+
+      '<div style="font-family:var(--display);font-size:22px">TopCard Payments</div>'+
+      '<div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-top:2px">Processing Savings Proposal</div>'+
+    '</div>'+
+    '<div style="text-align:right;font-size:12px;color:var(--muted);line-height:1.9">'+
+      '<div style="font-weight:600;color:var(--text)">'+(s.merchantName||'Merchant')+'</div>'+
+      '<div>'+d+'</div><div>'+(s.statementMonth||'')+'</div>'+
+    '</div>'+
+  '</div>';
+
+  // Toggle buttons
+  h+='<div class="prog-toggles">'+
+    '<span class="pt-label">Include in proposal:</span>'+
+    '<button class="ptog ic'+(pp.ic?' on':'')+'" data-prog="ic"><span class="pdot"></span>IC Plus</button>'+
+    '<button class="ptog sur'+(pp.sur?' on':'')+'" data-prog="sur"><span class="pdot"></span>Surcharge</button>'+
+    '<button class="ptog dual'+(pp.dual?' on':'')+'" data-prog="dual"><span class="pdot"></span>Dual Pricing</button>'+
+    '<button onclick="window.print()" style="margin-left:auto;background:transparent;border:1px solid var(--border2);color:var(--muted);padding:6px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-family:var(--font)">🖨️ Print / Save PDF</button>'+
+  '</div>';
+
+  // Current summary
+  h+='<div class="sblock"><h3>Current Processing Summary</h3>'+
+    DR('Processor',s.processorName||'—','')+DR('Monthly volume',c$(sv.vol),'')+
+    DR('Monthly fees',c$(sv.fees),'red')+DR('Annual fees',c$(sv.fees*12),'red')+
+    DR('Effective rate',pct(sv.effRate),'')+
+    DR('Pricing model',(s.pricingModel||'—').replace(/_/g,' ').toUpperCase(),'')+
+    DR('Interchange cost (est.)',c$(sv.ic_cost),'')+
+  '</div>';
+
+  if(!sel.length) return h+'<div class="no-sel">Select at least one program above to build the proposal.</div>';
+
+  if(pp.ic){n++;h+=
+    '<div class="prop-block ic"><h3>Option '+n+' — Interchange Plus at '+pct(S.icMarkup)+'</h3>'+
+    DR('Proposed monthly fees',c$(sv.ic.mo),'')+DR('New effective rate',pct(sv.ic.rate),'')+
+    DR('Monthly savings',c$(sv.ic.save),'green')+DR('Annual savings',c$(sv.ic.saveAnn),'green')+
+    '<div class="note-box" style="margin-top:10px">Full interchange transparency — actual network rate plus a flat '+pct(S.icMarkup)+' markup only. No bundling, no hidden tiers.</div>'+
+    '</div>';
+  }
+  if(pp.sur){n++;h+=
+    '<div class="prop-block sur"><h3>Option '+n+' — Surcharge Program</h3>'+
+    DR('Credit surcharge (passed to customer)',pct(S.surCredit),'')+DR('Debit flat rate (merchant)',pct(S.surDebit),'')+
+    DR('Merchant monthly cost',c$(sv.sur.mo),'')+
+    DR('Monthly savings',c$(sv.sur.save),'green')+DR('Annual savings',c$(sv.sur.saveAnn),'green')+
+    '<div class="note-box" style="margin-top:10px">Credit processing fees passed to cardholder at '+pct(S.surCredit)+', disclosed at checkout. Debit at flat '+pct(S.surDebit)+'. Fully card-brand compliant.</div>'+
+    '</div>';
+  }
+  if(pp.dual){n++;h+=
+    '<div class="prop-block dual"><h3>Option '+n+' — Dual Pricing at '+pct(S.dualRate)+'</h3>'+
+    DR('Card price uplift',pct(S.dualRate),'')+DR('Merchant monthly cost',c$(sv.dual.mo),'')+
+    DR('Monthly savings',c$(sv.dual.save),'green')+DR('Annual savings',c$(sv.dual.saveAnn),'green')+
+    '<div class="note-box" style="margin-top:10px">Cash and card prices displayed at POS. Card price is '+pct(S.dualRate)+' higher, covering all processing. Merchant cost approaches zero.</div>'+
+    '</div>';
+  }
+
+  if(sel.length>1){
+    h+='<div class="sblock"><h3>Savings at a Glance</h3><div class="tbl-wrap"><table>'+
+      '<thead><tr><th>Program</th><th>Monthly cost</th><th>Monthly savings</th><th>Annual savings</th><th>Eff. rate</th></tr></thead><tbody>'+
+      '<tr><td><strong>Current</strong></td><td style="color:var(--red)">'+c$(sv.fees)+'</td><td>—</td><td>—</td><td>'+pct(sv.effRate)+'</td></tr>'+
+      (pp.ic?'<tr><td>IC Plus</td><td>'+c$(sv.ic.mo)+'</td><td style="color:var(--green)">'+c$(sv.ic.save)+'</td><td style="color:var(--green)">'+c$(sv.ic.saveAnn)+'</td><td>'+pct(sv.ic.rate)+'</td></tr>':'')+
+      (pp.sur?'<tr><td>Surcharge</td><td>'+c$(sv.sur.mo)+'</td><td style="color:var(--green)">'+c$(sv.sur.save)+'</td><td style="color:var(--green)">'+c$(sv.sur.saveAnn)+'</td><td>—</td></tr>':'')+
+      (pp.dual?'<tr><td>Dual Pricing</td><td>'+c$(sv.dual.mo)+'</td><td style="color:var(--green)">'+c$(sv.dual.save)+'</td><td style="color:var(--green)">'+c$(sv.dual.saveAnn)+'</td><td>—</td></tr>':'')+
+      '</tbody></table></div>'+
+      '<div style="font-size:11px;color:var(--muted);margin-top:10px">Based on '+(s.statementMonth||'statement')+' data. Actual savings may vary. All programs comply with applicable card brand rules and state regulations.</div>'+
+    '</div>';
+  }
+  return h;
+}
+
+// ── Bind ───────────────────────────────────────────────
+function bind(){
+  updateKeyStatus();
+
+  var bb=document.getElementById('back-btn');
+  if(bb)bb.onclick=function(){S.phase='upload';S.stmt=null;S.error='';S.chosenFile=null;render();};
+
+  var demo=document.getElementById('demo-btn');
+  if(demo)demo.onclick=loadDemo;
+
+  var utPdf=document.getElementById('utab-pdf');
+  var utTxt=document.getElementById('utab-txt');
+  if(utPdf)utPdf.onclick=function(){S.uploadMode='pdf';S.chosenFile=null;render();};
+  if(utTxt)utTxt.onclick=function(){S.uploadMode='txt';S.chosenFile=null;render();};
+
+  var fi=document.getElementById('fi');
+  var dz=document.getElementById('dz');
+  if(fi){
+    fi.addEventListener('change',function(){
+      var f=fi.files&&fi.files[0];
+      if(f)pickFile(f);
+    });
+  }
+  if(dz){
+    dz.addEventListener('click',function(e){if(fi&&e.target!==fi)fi.click();});
+    dz.addEventListener('dragover',function(e){e.preventDefault();dz.classList.add('over');});
+    dz.addEventListener('dragleave',function(){dz.classList.remove('over');});
+    dz.addEventListener('drop',function(e){
+      e.preventDefault();dz.classList.remove('over');
+      var f=e.dataTransfer&&e.dataTransfer.files[0];
+      if(f)pickFile(f);
+    });
+  }
+
+  var fclear=document.getElementById('fclear-btn');
+  if(fclear)fclear.onclick=function(){S.chosenFile=null;render();};
+
+  var go=document.getElementById('go-btn');
+  var pt=document.getElementById('pt');
+  if(go&&pt){
+    pt.oninput=function(){go.style.display=pt.value.trim()?'block':'none';};
+    go.onclick=function(){if(pt.value.trim())analyzeText(pt.value);};
+  } else if(go&&S.chosenFile){
+    go.onclick=function(){analyzeFile(S.chosenFile);};
+  }
+
+  // Sliders
+  ['icMarkup','surCredit','surDebit','dualRate'].forEach(function(key){
+    var el=document.getElementById('sl-'+key);
+    if(!el)return;
+    el.addEventListener('input',function(){
+      var v=parseFloat(el.value);S[key]=v;
+      var ve=document.getElementById('v-'+key);
+      var step={icMarkup:.05,surCredit:.1,surDebit:.1,dualRate:.1}[key];
+      if(ve)ve.textContent=v.toFixed(step<.1?3:1)+'%';
+      refreshContent();
+    });
+  });
+
+  document.querySelectorAll('[data-t]').forEach(function(b){
+    b.onclick=function(){S.tab=b.getAttribute('data-t');render();};
+  });
+  bindContent();
+}
+
+function bindContent(){
+  document.querySelectorAll('[data-prog]').forEach(function(b){
+    b.onclick=function(){var k=b.getAttribute('data-prog');S.pp[k]=!S.pp[k];refreshContent();};
+  });
+  document.querySelectorAll('[data-t]').forEach(function(b){
+    b.onclick=function(){S.tab=b.getAttribute('data-t');render();};
+  });
+}
+
+function refreshContent(){
+  var tabs=document.querySelector('.tab-bar');if(!tabs)return;
+  var savings=sv(),st=S.stmt,tmp=document.createElement('div');
+  if(S.tab==='overview')  tmp.innerHTML=tabOverview(st,savings);
+  if(S.tab==='ic+')       tmp.innerHTML=tabIC(st,savings);
+  if(S.tab==='surcharge') tmp.innerHTML=tabSur(st,savings);
+  if(S.tab==='dual')      tmp.innerHTML=tabDual(st,savings);
+  if(S.tab==='cards')     tmp.innerHTML=tabCards(st);
+  if(S.tab==='proposal')  tmp.innerHTML=tabProposal(st,savings);
+  var next=tabs.nextSibling;
+  while(next){var n2=next.nextSibling;next.parentNode.removeChild(next);next=n2;}
+  while(tmp.firstChild)tabs.parentNode.appendChild(tmp.firstChild);
+  bindContent();
+}
+
+// ── File Handling ──────────────────────────────────────
+function pickFile(file){
+  var isPdf=file.type==='application/pdf'||file.name.toLowerCase().endsWith('.pdf');
+  var reader=new FileReader();
+  reader.onerror=function(){S.error='Could not read file.';render();};
+  if(isPdf){
+    reader.onload=function(e){
+      S.chosenFile={name:file.name,size:file.size,base64:e.target.result.split(',')[1],type:'pdf'};
+      render();
+    };
+    reader.readAsDataURL(file);
+  } else {
+    reader.onload=function(e){
+      S.chosenFile={name:file.name,size:file.size,text:e.target.result,type:'text'};
+      render();
+    };
+    reader.readAsText(file);
+  }
+}
+
+function analyzeFile(f){
+  if(!getKey()){S.error='Please enter your Anthropic API key at the top of the page.';render();return;}
+  if(f.type==='pdf') analyzePDF(f.base64);
+  else analyzeText(f.text);
+}
+
+// ── API Calls ──────────────────────────────────────────
+var SYS_PROMPT='You are a payment processing analyst. Extract data from the merchant statement. Return ONLY valid JSON, no markdown fences, no extra text. Schema: {"merchantName":"","processorName":"","statementMonth":"","totalVolume":0,"totalTransactions":0,"totalFees":0,"monthlyFee":0,"pciFee":0,"statementFee":0,"otherFees":0,"interchangeCost":0,"currentMarkup":0,"pricingModel":"tiered","cardTypes":[{"name":"","type":"credit","network":"","volume":0,"transactions":0,"interchangeRate":0,"interchangeFees":0,"processorMarkup":0,"totalFees":0,"effectiveRate":0}],"rawNotes":""}. All rates as percentages e.g. 2.5 not 0.025.';
+
+async function analyzePDF(b64){
+  S.phase='parsing';render();
+  try{
+    var res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':getKey(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-calls':'true'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',max_tokens:3000,system:SYS_PROMPT,
+        messages:[{role:'user',content:[
+          {type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}},
+          {type:'text',text:'Parse this merchant processing statement and return the JSON.'}
+        ]}]
+      })
+    });
+    var data=await res.json();
+    if(data.error)throw new Error(data.error.message);
+    var raw=(data.content||[]).filter(function(b){return b.type==='text';}).map(function(b){return b.text;}).join('');
+    S.stmt=JSON.parse(raw.replace(/```json|```/g,'').trim());
+    S.phase='results';S.tab='overview';S.error='';render();
+  }catch(e){
+    S.error='Analysis failed: '+e.message+'. Make sure your API key is correct.';
+    S.phase='upload';render();
+  }
+}
+
+async function analyzeText(text){
+  if(!getKey()){S.error='Please enter your Anthropic API key at the top of the page.';render();return;}
+  S.phase='parsing';render();
+  try{
+    var res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':getKey(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-calls':'true'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',max_tokens:3000,system:SYS_PROMPT,
+        messages:[{role:'user',content:'Parse this merchant statement:\n\n'+text}]
+      })
+    });
+    var data=await res.json();
+    if(data.error)throw new Error(data.error.message);
+    var raw=(data.content||[]).filter(function(b){return b.type==='text';}).map(function(b){return b.text;}).join('');
+    S.stmt=JSON.parse(raw.replace(/```json|```/g,'').trim());
+    S.phase='results';S.tab='overview';S.error='';render();
+  }catch(e){
+    S.error='Analysis failed: '+e.message;
+    S.phase='upload';render();
+  }
+}
+
+// ── Demo ───────────────────────────────────────────────
+function loadDemo(){
+  S.stmt={
+    merchantName:"Main Street Restaurant",processorName:"First Data / Fiserv",
+    statementMonth:"April 2025",totalVolume:87420,totalTransactions:3241,
+    totalFees:2884,monthlyFee:25,pciFee:19.95,statementFee:8,otherFees:12,
+    interchangeCost:1820,currentMarkup:.85,pricingModel:"tiered",
+    cardTypes:[
+      {name:"Visa Credit",type:"credit",network:"Visa",volume:28400,transactions:1050,interchangeRate:1.80,interchangeFees:511,processorMarkup:.85,totalFees:752,effectiveRate:2.65},
+      {name:"Visa Debit",type:"debit",network:"Visa",volume:19200,transactions:720,interchangeRate:.05,interchangeFees:10,processorMarkup:.85,totalFees:173,effectiveRate:.90},
+      {name:"MC Credit",type:"credit",network:"Mastercard",volume:21800,transactions:802,interchangeRate:1.75,interchangeFees:382,processorMarkup:.85,totalFees:567,effectiveRate:2.60},
+      {name:"MC Debit",type:"debit",network:"Mastercard",volume:8900,transactions:334,interchangeRate:.05,interchangeFees:4,processorMarkup:.85,totalFees:80,effectiveRate:.90},
+      {name:"Amex Credit",type:"credit",network:"Amex",volume:9120,transactions:335,interchangeRate:2.30,interchangeFees:210,processorMarkup:.85,totalFees:288,effectiveRate:3.16}
+    ]
+  };
+  S.phase='results';S.tab='overview';S.error='';render();
+}
+
+// ── Init ───────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
